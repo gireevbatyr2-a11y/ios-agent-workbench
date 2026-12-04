@@ -1,6 +1,7 @@
 import SwiftUI
 
 @main
+@MainActor
 struct AgentWorkbenchApp: App {
     @StateObject private var appState = AppState()
 

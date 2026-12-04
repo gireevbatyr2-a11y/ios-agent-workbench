@@ -1,5 +1,6 @@
 import SwiftUI
 
+@MainActor
 final class AppState: ObservableObject {
     @Published var mode: InferenceMode {
         didSet { UserDefaults.standard.set(mode.rawValue, forKey: "inferenceMode") }
