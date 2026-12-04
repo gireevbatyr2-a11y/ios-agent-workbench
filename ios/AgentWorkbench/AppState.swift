@@ -1,8 +1,10 @@
 import SwiftUI
 
-struct AgentFileAttachment {
+struct AgentFileAttachment: Identifiable {
     let name: String
     let content: String
+
+    var id: String { name }
 }
 
 @MainActor
