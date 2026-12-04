@@ -10,6 +10,7 @@
 - Free provider routes with automatic failover when a configured route reports exhausted quota or rate limits.
 - Build from GitHub Actions; no Ubuntu VM or permanent Linux host.
 - The user has TrollStore and wants an unsigned device IPA artifact for their compatible device.
+- Current device setup is Filza + TrollStore; the user may install Dopamine Roothide and wants agent tools for the device, matched to supported iOS/device combinations.
 
 ## First implementation boundary
 
@@ -32,10 +33,10 @@ Provider keys belong to the user and must be entered in the app; the app cannot 
 2. Implement and test provider adapters, a free-model catalog, and quota-aware fallback with a clear cost guard.
 3. Integrate a local GGUF inference runtime; validate iOS 15 compatibility, memory handling, and device performance.
 4. Add durable project files, agent orchestration/checkpoints, and user-authorized tools, then expand provider coverage.
-5. Scope and implement an optional device bridge for standard iOS file access and supported jailbreak environments.
+5. Implement standard iOS file access and Filza handoff, then an optional, capability-scoped helper for Dopamine Roothide after validating the exact device/iOS matrix.
 
 ## Safety and scope
 
-Device tools should work only on the user's own or authorized device, use explicit scopes and an audit trail, and require confirmation before destructive writes or installs. Filza documents a `filza://view/<path>` handoff, but that opens a path in Filza; it is not a general agent API. Full filesystem access needs a separate, jailbreak-specific bridge. The first supported jailbreak and its access level remain a product decision. TrollStore supplies an unsigned-IPA installation path but does not by itself mean this app has a universal filesystem API.
+Device tools are for the user's own or authorized device, with capability scopes and an audit trail. A normal TrollStore-installed app is not automatically a universal filesystem agent; broader entitlements are device/version-dependent and must be tested. Start with the app workspace, iOS document picker, and Filza handoff. Filza documents `filza://view/<path>` for opening a path in Filza, not a general agent API. Full device access is an optional helper integrated with an already active, supported jailbreak environment; do not implement a new sandbox-escape exploit. Dopamine Roothide is rootless and its supported device/iOS matrix varies by release. Default to read-only; preview and confirm writes, deletes, installs, or system changes, with a backup where feasible. Validate each capability against the exact device model, iOS build, jailbreak version, and bootstrap before enabling it. TrollStore is the installation path, not a universal filesystem API.
 
-References: [TrollStore](https://github.com/opa334/TrollStore) · [Filza user guide](https://www.tigisoftware.com/default?page_id=177)
+References: [TrollStore](https://github.com/opa334/TrollStore) · [Filza user guide](https://www.tigisoftware.com/default?page_id=177) · [Dopamine Roothide support matrix](https://github.com/roothide/Dopamine-roothide/blob/3.x/Dopamine.md)
