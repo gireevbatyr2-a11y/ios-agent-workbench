@@ -91,21 +91,28 @@ private struct LocalModelsView: View {
         .listStyle(.insetGrouped)
         .navigationTitle("На устройстве")
         .navigationBarTitleDisplayMode(.inline)
-        .fileImporter(isPresented: $isImporterPresented, allowedContentTypes: [.item], allowsMultipleSelection: false) { result in
-            switch result {
-            case .success(let urls):
-                guard let url = urls.first else {
-                    appState.localModels.statusMessage = "Файл не выбран. Выбери модель .gguf в «Файлах»."
-                    return
-                }
-                do {
-                    try appState.localModels.importModel(from: url)
-                } catch {
-                    appState.localModels.statusMessage = error.localizedDescription
-                }
-            case .failure(let error):
-                appState.localModels.statusMessage = error.localizedDescription
-            }
+        .sheet(isPresented: $isImporterPresented) {
+            DocumentPicker(
+                contentTypes: [.item],
+                allowsMultipleSelection: false,
+                onPick: { result in
+                    switch result {
+                    case .success(let urls):
+                        guard let url = urls.first else {
+                            appState.localModels.statusMessage = "Файл не выбран. Выбери модель .gguf в «Файлах»."
+                            return
+                        }
+                        do {
+                            try appState.localModels.importModel(from: url)
+                        } catch {
+                            appState.localModels.statusMessage = error.localizedDescription
+                        }
+                    case .failure(let error):
+                        appState.localModels.statusMessage = error.localizedDescription
+                    }
+                },
+                onDismiss: { isImporterPresented = false }
+            )
         }
         .onAppear { appState.localModels.reload() }
     }
