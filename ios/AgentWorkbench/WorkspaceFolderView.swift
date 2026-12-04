@@ -42,15 +42,27 @@ struct WorkspaceFolderView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItemGroup(placement: .navigationBarTrailing) {
-                Button(action: openInFilza) {
-                    Image(systemName: "arrow.up.right.square")
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button(action: attachCurrentFolder) {
+                    Image(systemName: "paperclip")
                 }
-                .accessibilityLabel("Открыть папку в Filza")
-                Button(action: loadEntries) {
-                    Image(systemName: "arrow.clockwise")
+                .accessibilityLabel("Добавить папку в задачу")
+            }
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Menu {
+                    Button {
+                        openInFilza()
+                    } label: {
+                        Label("Открыть в Filza", systemImage: "arrow.up.right.square")
+                    }
+                    Button {
+                        loadEntries()
+                    } label: {
+                        Label("Обновить список", systemImage: "arrow.clockwise")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
                 }
-                .accessibilityLabel("Обновить список")
             }
         }
         .onAppear(perform: loadEntries)
@@ -117,6 +129,7 @@ struct WorkspaceFolderView: View {
                     .foregroundColor(.secondary)
             }
         }
+        .contentShape(Rectangle())
     }
 
     private func loadEntries() {
@@ -125,6 +138,15 @@ struct WorkspaceFolderView: View {
             errorMessage = nil
         } catch {
             entries = []
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func attachCurrentFolder() {
+        do {
+            preview = try access.readFolderText(relativePath: relativePath)
+            errorMessage = nil
+        } catch {
             errorMessage = error.localizedDescription
         }
     }

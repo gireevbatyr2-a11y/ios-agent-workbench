@@ -32,10 +32,15 @@ struct WorkspaceView: View {
                 } header: {
                     Text("Рабочая папка")
                 } footer: {
-                    Text("Доступ получает только выбранная тобой папка. Агенты читают файл лишь после нажатия «К задаче» и отдельного подтверждения отправки.")
+                    Text("Выбери папку, затем нажми «Открыть». После выбора открой её содержимое ниже. Агенты увидят только добавленные тобой файлы.")
                 }
 
                 Section("Проекты") {
+                    if workspaceAccess.folderName != nil {
+                        NavigationLink(destination: WorkspaceFolderView(access: workspaceAccess, relativePath: "")) {
+                            Label("Открыть файлы и папки", systemImage: "folder")
+                        }
+                    }
                     if workspaceAccess.folderName == nil {
                         EmptyStateView(
                             symbol: "folder.badge.plus",
@@ -107,10 +112,18 @@ struct WorkspaceView: View {
     }
 
     private func selectFolder(_ result: Result<[URL], Error>) {
-        do {
-            guard let folder = try result.get().first else { return }
-            try workspaceAccess.selectFolder(folder)
-        } catch {
+        switch result {
+        case .success(let urls):
+            guard let folder = urls.first else {
+                workspaceAccess.errorMessage = "Папка не выбрана. В «Файлах» выбери папку и нажми «Открыть»."
+                return
+            }
+            do {
+                try workspaceAccess.selectFolder(folder)
+            } catch {
+                workspaceAccess.errorMessage = error.localizedDescription
+            }
+        case .failure(let error):
             workspaceAccess.errorMessage = error.localizedDescription
         }
     }

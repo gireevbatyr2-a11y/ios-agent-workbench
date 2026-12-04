@@ -17,6 +17,7 @@ enum WorkspaceFolderError: LocalizedError {
     case unsupportedFile
     case fileTooLarge
     case invalidText
+    case noTextFiles
     case invalidProjectName
     case projectAlreadyExists
 
@@ -28,6 +29,7 @@ enum WorkspaceFolderError: LocalizedError {
         case .unsupportedFile: return "Пока можно открыть только обычные текстовые файлы."
         case .fileTooLarge: return "Для безопасного просмотра подходят файлы до 256 КБ."
         case .invalidText: return "Этот файл не удалось прочитать как UTF-8 текст."
+        case .noTextFiles: return "В папке нет поддерживаемых текстовых файлов. Открой файл отдельно или выбери другую папку."
         case .invalidProjectName: return "Название проекта не должно содержать / или \\ и не может быть пустым."
         case .projectAlreadyExists: return "Папка проекта с таким названием уже существует."
         }
@@ -55,22 +57,25 @@ final class WorkspaceFolderAccess: ObservableObject {
     }
 
     func selectFolder(_ url: URL) throws {
-        guard url.startAccessingSecurityScopedResource() else {
-            throw WorkspaceFolderError.accessDenied
-        }
-        defer { url.stopAccessingSecurityScopedResource() }
+        let didStartAccess = url.startAccessingSecurityScopedResource()
+        defer { if didStartAccess { url.stopAccessingSecurityScopedResource() } }
 
         let entries = try listEntries(in: url, relativePath: "")
-        let bookmark = try url.bookmarkData(
-            options: .minimalBookmark,
-            includingResourceValuesForKeys: nil,
-            relativeTo: nil
-        )
-        UserDefaults.standard.set(bookmark, forKey: bookmarkKey)
         rootURL = url
         folderName = url.lastPathComponent
         projectFolders = entries.filter(\.isDirectory)
         errorMessage = entries.isEmpty ? "Папка выбрана. Она пока пуста." : nil
+        do {
+            let bookmark = try url.bookmarkData(
+                options: .minimalBookmark,
+                includingResourceValuesForKeys: nil,
+                relativeTo: nil
+            )
+            UserDefaults.standard.set(bookmark, forKey: bookmarkKey)
+        } catch {
+            UserDefaults.standard.removeObject(forKey: bookmarkKey)
+            errorMessage = "Папка выбрана на время этой сессии. При следующем запуске её нужно будет выбрать заново."
+        }
     }
 
     func clearFolder() {
@@ -124,6 +129,56 @@ final class WorkspaceFolderAccess: ObservableObject {
         }
     }
 
+    func readFolderText(relativePath: String) throws -> AgentFileAttachment {
+        try withRoot { root in
+            let selected = try safeURL(root: root, relativePath: relativePath)
+            var collected: [String] = []
+            var totalBytes = 0
+            var skipped = 0
+            var visited = 0
+            let maximumFiles = 20
+            let maximumBytes = 256 * 1024
+            let maximumEntries = 500
+            let textExtensions: Set<String> = ["txt", "md", "json", "yaml", "yml", "csv", "swift", "py", "ts", "tsx", "js", "jsx", "html", "css", "xml", "plist", "log", "sh", "toml", "ini", "conf"]
+
+            func collect(from directory: URL, relativeTo basePath: String, depth: Int) throws {
+                guard depth <= 3, visited < maximumEntries else { return }
+                for entry in try listEntries(in: directory, relativePath: basePath) {
+                    visited += 1
+                    guard visited <= maximumEntries else { return }
+                    if entry.isDirectory {
+                        guard depth < 3 else { continue }
+                        let child = try safeURL(root: root, relativePath: entry.relativePath)
+                        try collect(from: child, relativeTo: entry.relativePath, depth: depth + 1)
+                        continue
+                    }
+                    guard textExtensions.contains(URL(fileURLWithPath: entry.name).pathExtension.lowercased()) else { continue }
+                    guard collected.count < maximumFiles, entry.size <= Int64(maximumBytes - totalBytes) else {
+                        skipped += 1
+                        continue
+                    }
+                    let fileURL = try safeURL(root: root, relativePath: entry.relativePath)
+                    let data = try Data(contentsOf: fileURL, options: .mappedIfSafe)
+                    guard data.count <= maximumBytes - totalBytes,
+                          let text = String(data: data, encoding: .utf8) else {
+                        skipped += 1
+                        continue
+                    }
+                    totalBytes += data.count
+                    collected.append("===== \(entry.relativePath) =====\n\(text)")
+                }
+            }
+
+            try collect(from: selected, relativeTo: relativePath, depth: 0)
+            guard !collected.isEmpty else { throw WorkspaceFolderError.noTextFiles }
+            if skipped > 0 || visited >= maximumEntries {
+                collected.append("[Контекст ограничен: показаны подходящие текстовые файлы из выбранной папки.] ")
+            }
+            let name = relativePath.isEmpty ? (folderName ?? selected.lastPathComponent) : selected.lastPathComponent
+            return AgentFileAttachment(name: "Папка: \(name)", content: collected.joined(separator: "\n\n"))
+        }
+    }
+
     func filzaURL(relativePath: String) throws -> URL {
         let fileURL = try withRoot { root in
             try safeURL(root: root, relativePath: relativePath)
@@ -165,10 +220,8 @@ final class WorkspaceFolderAccess: ObservableObject {
 
     private func withRoot<T>(_ action: (URL) throws -> T) throws -> T {
         guard let rootURL else { throw WorkspaceFolderError.noFolder }
-        guard rootURL.startAccessingSecurityScopedResource() else {
-            throw WorkspaceFolderError.accessDenied
-        }
-        defer { rootURL.stopAccessingSecurityScopedResource() }
+        let didStartAccess = rootURL.startAccessingSecurityScopedResource()
+        defer { if didStartAccess { rootURL.stopAccessingSecurityScopedResource() } }
         return try action(rootURL)
     }
 

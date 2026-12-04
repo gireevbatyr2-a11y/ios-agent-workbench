@@ -91,10 +91,13 @@ private struct LocalModelsView: View {
         .listStyle(.insetGrouped)
         .navigationTitle("На устройстве")
         .navigationBarTitleDisplayMode(.inline)
-        .fileImporter(isPresented: $isImporterPresented, allowedContentTypes: [.data], allowsMultipleSelection: false) { result in
+        .fileImporter(isPresented: $isImporterPresented, allowedContentTypes: [.item], allowsMultipleSelection: false) { result in
             switch result {
             case .success(let urls):
-                guard let url = urls.first else { return }
+                guard let url = urls.first else {
+                    appState.localModels.statusMessage = "Файл не выбран. Выбери модель .gguf в «Файлах»."
+                    return
+                }
                 do {
                     try appState.localModels.importModel(from: url)
                 } catch {
