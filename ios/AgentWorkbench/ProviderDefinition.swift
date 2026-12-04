@@ -1,7 +1,7 @@
 import Foundation
 
 struct ProviderDefinition: Identifiable {
-    enum ProtocolType { case openAICompatible, gemini }
+    enum ProtocolType { case openAICompatible, gemini, cloudflare }
 
     let id: String
     let name: String
@@ -11,37 +11,70 @@ struct ProviderDefinition: Identifiable {
     let endpoint: URL
     let protocolType: ProtocolType
     let keyPage: URL
+    let requiresAccountID: Bool
+
+    var accountIDKey: String { "\(id).accountID" }
+
+    func isConnected(using vault: KeychainVault) -> Bool {
+        guard vault.hasKey(for: id) else { return false }
+        return !requiresAccountID || vault.hasKey(for: accountIDKey)
+    }
 
     static let all: [ProviderDefinition] = [
         ProviderDefinition(
             id: "openrouter",
             name: "OpenRouter",
-            description: "Маршрутизатор моделей с бесплатным пулом.",
-            freeAccessNote: "Пул и лимиты меняются; используется маршрут openrouter/free.",
+            description: "Один ключ для меняющегося пула бесплатных моделей.",
+            freeAccessNote: "Маршрут openrouter/free выбирает бесплатную модель. Для нового аккаунта есть дневной лимит запросов.",
             model: "openrouter/free",
             endpoint: URL(string: "https://openrouter.ai/api/v1/chat/completions")!,
             protocolType: .openAICompatible,
-            keyPage: URL(string: "https://openrouter.ai/settings/keys")!
+            keyPage: URL(string: "https://openrouter.ai/settings/keys")!,
+            requiresAccountID: false
         ),
         ProviderDefinition(
             id: "gemini",
             name: "Google Gemini",
             description: "Прямой доступ к Gemini Developer API.",
-            freeAccessNote: "Бесплатные лимиты зависят от модели, проекта и тарифа аккаунта.",
+            freeAccessNote: "Бесплатная квота зависит от модели и аккаунта; отключи платный биллинг, если нужен жёсткий предел $0.",
             model: "gemini-3.8-flash",
             endpoint: URL(string: "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent")!,
             protocolType: .gemini,
-            keyPage: URL(string: "https://aistudio.google.com/app/apikey")!
+            keyPage: URL(string: "https://aistudio.google.com/app/apikey")!,
+            requiresAccountID: false
         ),
         ProviderDefinition(
             id: "groq",
             name: "Groq",
-            description: "Быстрый API с бесплатным планом.",
-            freeAccessNote: "Модель и квоты могут меняться; исходное значение — gpt-oss-120b.",
+            description: "Быстрые бесплатные запросы с ограничением скорости.",
+            freeAccessNote: "Квоты и доступные модели зависят от бесплатного тарифа Groq.",
             model: "openai/gpt-oss-120b",
             endpoint: URL(string: "https://api.groq.com/openai/v1/chat/completions")!,
             protocolType: .openAICompatible,
-            keyPage: URL(string: "https://console.groq.com/keys")!
+            keyPage: URL(string: "https://console.groq.com/keys")!,
+            requiresAccountID: false
+        ),
+        ProviderDefinition(
+            id: "nvidia",
+            name: "NVIDIA NIM",
+            description: "Бесплатный тестовый API с лимитом запросов.",
+            freeAccessNote: "У тестовых моделей NVIDIA обычно лимит до 40 запросов в минуту; после лимита запросы отклоняются, без оплаты за токены.",
+            model: "nvidia/nemotron-3-ultra-550b-a55b",
+            endpoint: URL(string: "https://integrate.api.nvidia.com/v1/chat/completions")!,
+            protocolType: .openAICompatible,
+            keyPage: URL(string: "https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b")!,
+            requiresAccountID: false
+        ),
+        ProviderDefinition(
+            id: "cloudflare",
+            name: "Cloudflare Workers AI",
+            description: "Бесплатная дневная квота; нужны ключ и Account ID.",
+            freeAccessNote: "На бесплатном плане выделяется 10 000 Neurons в день. На платном плане превышение квоты оплачивается.",
+            model: "@cf/zai-org/glm-4.7-flash",
+            endpoint: URL(string: "https://api.cloudflare.com/client/v4/accounts")!,
+            protocolType: .cloudflare,
+            keyPage: URL(string: "https://dash.cloudflare.com/profile/api-tokens")!,
+            requiresAccountID: true
         )
     ]
 }

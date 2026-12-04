@@ -6,7 +6,7 @@ struct SettingsView: View {
     private let vault = KeychainVault()
 
     private var connectedProviderCount: Int {
-        ProviderDefinition.all.filter { vault.hasKey(for: $0.id) }.count
+        ProviderDefinition.all.filter { $0.isConnected(using: vault) }.count
     }
 
     var body: some View {
@@ -128,9 +128,9 @@ private struct ProviderListView: View {
                                 .lineLimit(2)
                         }
                         Spacer()
-                        Text(vault.hasKey(for: provider.id) ? "Подключён" : "Добавить")
+                        Text(provider.isConnected(using: vault) ? "Подключён" : "Добавить")
                             .font(.caption)
-                            .foregroundColor(vault.hasKey(for: provider.id) ? .green : .secondary)
+                            .foregroundColor(provider.isConnected(using: vault) ? .green : .secondary)
                     }
                     .padding(.vertical, 3)
                 }
@@ -145,6 +145,7 @@ private struct ProviderListView: View {
 private struct ProviderDetailView: View {
     let provider: ProviderDefinition
     @State private var keyDraft = ""
+    @State private var accountIDDraft = ""
     @State private var message: String?
     @State private var isConnected = false
     private let vault = KeychainVault()
@@ -158,12 +159,18 @@ private struct ProviderDetailView: View {
                     .foregroundColor(.secondary)
             }
             Section("Подключение") {
-                SecureField("Вставь свой API-ключ", text: $keyDraft)
+                if provider.requiresAccountID {
+                    TextField("Account ID Cloudflare", text: $accountIDDraft)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Link("Открыть Cloudflare Dashboard", destination: URL(string: "https://dash.cloudflare.com/")!)
+                }
+                SecureField("Вставь API-ключ или токен", text: $keyDraft)
                     .textContentType(.password)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 Button("Сохранить на этом iPhone", action: saveKey)
-                    .disabled(keyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(keyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (provider.requiresAccountID && accountIDDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
                 Link("Получить ключ у провайдера", destination: provider.keyPage)
                 if isConnected {
                     Button("Отключить сервис", role: .destructive, action: deleteKey)
@@ -184,12 +191,20 @@ private struct ProviderDetailView: View {
         }
         .navigationTitle(provider.name)
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { isConnected = vault.hasKey(for: provider.id) }
+        .onAppear {
+            isConnected = provider.isConnected(using: vault)
+            if provider.requiresAccountID {
+                accountIDDraft = (try? vault.read(for: provider.accountIDKey)) ?? ""
+            }
+        }
     }
 
     private func saveKey() {
         do {
             try vault.save(keyDraft.trimmingCharacters(in: .whitespacesAndNewlines), for: provider.id)
+            if provider.requiresAccountID {
+                try vault.save(accountIDDraft.trimmingCharacters(in: .whitespacesAndNewlines), for: provider.accountIDKey)
+            }
             keyDraft = ""
             isConnected = true
             message = "Сервис подключён. Ключ хранится в защищённом хранилище iOS."
@@ -201,6 +216,9 @@ private struct ProviderDetailView: View {
     private func deleteKey() {
         do {
             try vault.delete(for: provider.id)
+            if provider.requiresAccountID {
+                try vault.delete(for: provider.accountIDKey)
+            }
             isConnected = false
             message = "Сервис отключён."
         } catch {
