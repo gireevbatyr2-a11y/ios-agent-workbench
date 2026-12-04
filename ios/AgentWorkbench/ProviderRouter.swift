@@ -59,7 +59,7 @@ struct ProviderRouter {
         request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if provider.id == "openrouter" {
-            request.setValue("https://github.com/didjeyhamen-wq/ios-agent-workbench", forHTTPHeaderField: "HTTP-Referer")
+            request.setValue("https://github.com/gireevbatyr2-a11y/ios-agent-workbench", forHTTPHeaderField: "HTTP-Referer")
             request.setValue("Agent Workbench", forHTTPHeaderField: "X-Title")
         }
         request.httpBody = try JSONEncoder().encode(OpenAIChatRequest(model: provider.model, messages: conversation))

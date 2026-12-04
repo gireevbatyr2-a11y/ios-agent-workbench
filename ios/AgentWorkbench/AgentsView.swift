@@ -7,6 +7,7 @@ struct AgentsView: View {
     @State private var errorMessage: String?
     @State private var runStatus: String?
     @State private var isRunning = false
+    @State private var isTransferConfirmationPresented = false
     @State private var worker: Task<Void, Never>?
 
     var body: some View {
@@ -16,6 +17,9 @@ struct AgentsView: View {
                     overview
                     modeNotice
                     taskComposer
+                    if let attachment = appState.deviceAttachment {
+                        attachmentCard(attachment)
+                    }
                     if let errorMessage {
                         Text(errorMessage)
                             .font(.footnote)
@@ -46,6 +50,12 @@ struct AgentsView: View {
             .navigationBarTitleDisplayMode(.inline)
         }
         .navigationViewStyle(.stack)
+        .confirmationDialog("Передать выбранный файл подключённым ИИ-провайдерам?", isPresented: $isTransferConfirmationPresented, titleVisibility: .visible) {
+            Button("Отправить файл и запустить команду") { runTeam() }
+            Button("Отмена", role: .cancel) {}
+        } message: {
+            Text(transferDisclosure)
+        }
         .onDisappear { worker?.cancel() }
     }
 
@@ -71,8 +81,8 @@ struct AgentsView: View {
             Image(systemName: appState.mode == .providers ? "arrow.triangle.branch" : "iphone")
                 .foregroundColor(.indigo)
             Text(appState.mode == .providers
-                 ? "Запросы идут к настроенным облачным API. У команды пока нет доступа к интернет-поиску или файлам устройства."
-                 : "Локальный движок ещё не подключён. Переключи чат на режим провайдеров, чтобы запустить команду.")
+                 ? "Команда работает через подключённые API. Можно приложить выбранный текстовый файл; в интернет и другие файлы устройства агенты не ходят."
+                 : "Локальный движок ещё не подключён. Переключи режим на провайдеров, чтобы запустить команду.")
                 .font(.footnote)
                 .foregroundColor(.secondary)
         }
@@ -97,7 +107,7 @@ struct AgentsView: View {
                 if isRunning {
                     Button("Остановить", role: .destructive) { worker?.cancel() }
                 } else {
-                    Button(action: runTeam) {
+                    Button(action: requestRun) {
                         Label("Запустить команду", systemImage: "play.fill")
                     }
                     .disabled(taskText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || appState.mode != .providers)
@@ -110,6 +120,39 @@ struct AgentsView: View {
                         .foregroundColor(.secondary)
                 }
             }
+        }
+    }
+
+    private var transferDisclosure: String {
+        guard let attachment = appState.deviceAttachment else {
+            return "Задача будет отправлена подключённым ИИ-провайдерам."
+        }
+        return "Фрагмент \(attachment.name) (до 12 000 символов) будет включён в запрос каждого из четырёх агентов. При исчерпании лимита следующий подключённый провайдер тоже получит его."
+    }
+
+    private func attachmentCard(_ attachment: AgentFileAttachment) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "doc.text")
+                .foregroundColor(.indigo)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(attachment.name).font(.subheadline.weight(.semibold))
+                Text(attachment.path).font(.caption2).foregroundColor(.secondary).lineLimit(2)
+            }
+            Spacer(minLength: 4)
+            Button("Убрать") { appState.deviceAttachment = nil }
+                .font(.caption)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.indigo.opacity(0.08))
+        .cornerRadius(12)
+    }
+
+    private func requestRun() {
+        if appState.deviceAttachment != nil {
+            isTransferConfirmationPresented = true
+        } else {
+            runTeam()
         }
     }
 
@@ -142,7 +185,7 @@ struct AgentsView: View {
         isRunning = true
         worker = Task {
             do {
-                try await AgentOrchestrator().run(task: request) { report in
+                try await AgentOrchestrator().run(task: request, attachment: appState.deviceAttachment) { report in
                     self.reports.append(report)
                 }
                 self.runStatus = "Команда завершила работу."

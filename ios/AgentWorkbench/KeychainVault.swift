@@ -2,7 +2,7 @@ import Foundation
 import Security
 
 struct KeychainVault {
-    private let service = "com.didjeyhamen.agentworkbench.provider-keys"
+    private let service = "com.gireevbatyr2.agentworkbench.provider-keys"
 
     func save(_ value: String, for account: String) throws {
         let data = Data(value.utf8)

@@ -12,20 +12,28 @@ struct WorkspaceView: View {
 
     var body: some View {
         NavigationView {
-            Group {
-                if projects.isEmpty {
-                    EmptyStateView(
-                        symbol: "folder.badge.plus",
-                        title: "Проектов пока нет",
-                        detail: "Создай рабочую папку для файлов и будущих задач агентов."
-                    )
-                } else {
-                    List(projects, id: \.self) { project in
-                        Label(project, systemImage: "folder")
+            List {
+                Section("Устройство") {
+                    NavigationLink(destination: DeviceFilesView()) {
+                        Label("Файлы устройства", systemImage: "iphone")
                     }
-                    .listStyle(.insetGrouped)
+                }
+                Section("Проекты") {
+                    if projects.isEmpty {
+                        EmptyStateView(
+                            symbol: "folder.badge.plus",
+                            title: "Проектов пока нет",
+                            detail: "Создай рабочую папку для файлов и будущих задач агентов."
+                        )
+                        .padding(.vertical, 20)
+                    } else {
+                        ForEach(projects, id: \.self) { project in
+                            Label(project, systemImage: "folder")
+                        }
+                    }
                 }
             }
+            .listStyle(.insetGrouped)
             .navigationTitle("Проекты")
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {

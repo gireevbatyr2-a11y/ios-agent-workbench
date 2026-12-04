@@ -1,6 +1,6 @@
 name: AgentWorkbench
 options:
-  bundleIdPrefix: com.didjeyhamen
+  bundleIdPrefix: com.gireevbatyr2
   deploymentTarget:
     iOS: "15.0"
 settings:
@@ -17,7 +17,7 @@ targets:
       - path: ios/AgentWorkbench
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.didjeyhamen.agentworkbench
+        PRODUCT_BUNDLE_IDENTIFIER: com.gireevbatyr2.agentworkbench
         INFOPLIST_KEY_CFBundleDisplayName: Agent Workbench
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         CODE_SIGN_STYLE: Automatic

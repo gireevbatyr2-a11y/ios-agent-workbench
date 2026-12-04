@@ -1,8 +1,8 @@
 import SwiftUI
 
 struct GitHubView: View {
-    private let repository = URL(string: "https://github.com/didjeyhamen-wq/ios-agent-workbench")!
-    private let actions = URL(string: "https://github.com/didjeyhamen-wq/ios-agent-workbench/actions")!
+    private let repository = URL(string: "https://github.com/gireevbatyr2-a11y/ios-agent-workbench")!
+    private let actions = URL(string: "https://github.com/gireevbatyr2-a11y/ios-agent-workbench/actions")!
 
     var body: some View {
         NavigationView {
