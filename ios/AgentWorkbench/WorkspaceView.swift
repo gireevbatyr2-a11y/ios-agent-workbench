@@ -1,34 +1,70 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct WorkspaceView: View {
-    @AppStorage("projectNames") private var storedProjects = "[]"
+    @StateObject private var workspaceAccess = WorkspaceFolderAccess()
     @State private var projectName = ""
     @State private var isCreateAlertPresented = false
+    @State private var isFolderPickerPresented = false
     @State private var message: String?
-
-    private var projects: [String] {
-        (try? JSONDecoder().decode([String].self, from: Data(storedProjects.utf8))) ?? []
-    }
 
     var body: some View {
         NavigationView {
             List {
-                Section("Устройство") {
-                    NavigationLink(destination: DeviceFilesView()) {
-                        Label("Файлы устройства", systemImage: "iphone")
+                Section {
+                    if let folderName = workspaceAccess.folderName {
+                        Label(folderName, systemImage: "folder.badge.gearshape")
+                            .font(.body.weight(.medium))
+                        Button("Сменить папку") { isFolderPickerPresented = true }
+                        Button("Отвязать папку", role: .destructive) { workspaceAccess.clearFolder() }
+                    } else {
+                        Button {
+                            isFolderPickerPresented = true
+                        } label: {
+                            Label("Выбрать папку в «Файлах»", systemImage: "folder.badge.plus")
+                        }
                     }
+                    if let error = workspaceAccess.errorMessage {
+                        Text(error)
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
+                    }
+                } header: {
+                    Text("Рабочая папка")
+                } footer: {
+                    Text("Доступ получает только выбранная тобой папка. Агенты читают файл лишь после нажатия «К задаче» и отдельного подтверждения отправки.")
                 }
+
                 Section("Проекты") {
-                    if projects.isEmpty {
+                    if workspaceAccess.folderName == nil {
                         EmptyStateView(
                             symbol: "folder.badge.plus",
+                            title: "Сначала выбери папку",
+                            detail: "Проекты будут создаваться внутри неё, а не в системных папках iPhone."
+                        )
+                        .padding(.vertical, 20)
+                    } else if workspaceAccess.projectFolders.isEmpty {
+                        EmptyStateView(
+                            symbol: "folder",
                             title: "Проектов пока нет",
-                            detail: "Создай рабочую папку для файлов и будущих задач агентов."
+                            detail: "Нажми +, чтобы создать первую папку проекта."
                         )
                         .padding(.vertical, 20)
                     } else {
-                        ForEach(projects, id: \.self) { project in
-                            Label(project, systemImage: "folder")
+                        ForEach(workspaceAccess.projectFolders) { project in
+                            NavigationLink(
+                                destination: WorkspaceFolderView(access: workspaceAccess, relativePath: project.relativePath)
+                            ) {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "folder")
+                                        .foregroundColor(.indigo)
+                                    Text(project.name)
+                                    Spacer()
+                                    Text("Открыть")
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                }
+                            }
                         }
                     }
                 }
@@ -40,37 +76,60 @@ struct WorkspaceView: View {
                     Button { isCreateAlertPresented = true } label: {
                         Image(systemName: "plus")
                     }
-                    .accessibilityLabel("Создать проект")
+                    .accessibilityLabel("Создать папку проекта")
+                    .disabled(workspaceAccess.folderName == nil)
                 }
             }
+            .fileImporter(
+                isPresented: $isFolderPickerPresented,
+                allowedContentTypes: [.folder],
+                allowsMultipleSelection: false,
+                onCompletion: selectFolder
+            )
             .alert("Новый проект", isPresented: $isCreateAlertPresented) {
-                TextField("Название", text: $projectName)
+                TextField("Название проекта", text: $projectName)
                 Button("Создать", action: createProject)
                 Button("Отмена", role: .cancel) { projectName = "" }
             } message: {
-                Text("Название можно изменить позже.")
+                Text("Создастся папка внутри выбранной рабочей папки.")
             }
-            .alert("Проект", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+            .alert("Проекты", isPresented: Binding(
+                get: { message != nil },
+                set: { if !$0 { message = nil } }
+            )) {
                 Button("ОК", role: .cancel) { message = nil }
             } message: {
                 Text(message ?? "")
             }
         }
         .navigationViewStyle(.stack)
+        .onAppear(perform: refreshProjects)
+    }
+
+    private func selectFolder(_ result: Result<[URL], Error>) {
+        do {
+            guard let folder = try result.get().first else { return }
+            try workspaceAccess.selectFolder(folder)
+        } catch {
+            workspaceAccess.errorMessage = error.localizedDescription
+        }
     }
 
     private func createProject() {
-        let name = projectName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return }
-        guard !projects.contains(where: { $0.localizedCaseInsensitiveCompare(name) == .orderedSame }) else {
-            message = "Проект с таким названием уже существует."
-            return
+        do {
+            try workspaceAccess.createProjectFolder(projectName)
+            projectName = ""
+        } catch {
+            message = error.localizedDescription
         }
-        var updated = projects
-        updated.append(name)
-        if let data = try? JSONEncoder().encode(updated), let string = String(data: data, encoding: .utf8) {
-            storedProjects = string
+    }
+
+    private func refreshProjects() {
+        guard workspaceAccess.folderName != nil else { return }
+        do {
+            try workspaceAccess.reloadProjects()
+        } catch {
+            workspaceAccess.errorMessage = error.localizedDescription
         }
-        projectName = ""
     }
 }

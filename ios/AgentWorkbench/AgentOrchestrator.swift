@@ -39,7 +39,7 @@ struct AgentRole: Identifiable {
         if let attachment {
             let excerpt = String(attachment.content.prefix(12_000))
             let truncation = attachment.content.count > 12_000 ? "\n[Обрезано после 12 000 символов.]" : ""
-            fileContext = "Путь: \(attachment.path)\n\(excerpt)\(truncation)"
+            fileContext = "Файл: \(attachment.name)\n\(excerpt)\(truncation)"
         } else {
             fileContext = "Файл не приложен."
         }

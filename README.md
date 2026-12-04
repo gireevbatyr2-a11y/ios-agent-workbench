@@ -1,14 +1,14 @@
 # iOS Agent Workbench
 
-Native iOS 15+ AI workspace with a clear Local/Cloud switch, a four-role agent workflow, a read-only file browser, and simple provider settings. The standard TrollStore IPA launched on a physical device. Local GGUF inference is not integrated yet.
+Native iOS 15+ AI workspace with a Local/Cloud switch, a four-role agent workflow, and a user-selected project folder. The standard TrollStore IPA launched on the reference device. Agents can read a selected text file only after confirmation; full-device/root access is not available without a supported system-level method. Local GGUF inference is not integrated yet.
 
 ## Current build
 
 - SwiftUI app generated from `project.yml`; minimum target iOS 15.
-- The standard sandboxed IPA is the stable build.
-- The previous extended IPA crashed at launch, so it is no longer distributed by the workflow. A tiny `Access Probe` IPA now checks the TrollStore no-sandbox entitlement without reading file contents, changing files, or using the network.
-- The probe is for diagnosis only. Do not treat extended filesystem access as working until it launches and reports a successful check on a device.
-- The Files screen uses Apple's document picker and an optional Filza handoff; it does not enumerate the filesystem. Preview is limited to text files up to 256 KB. The user must choose a file, attach it to a task, and confirm before remote transfer.
+- The main app is a standard sandboxed IPA with no private entitlements. The separate no-sandbox experiment crashed and has been removed.
+- The Projects screen uses Apple's folder picker and a security-scoped bookmark. The app browses only inside the folder the user selected, can create project subfolders there, and previews UTF-8 text files up to 256 KB.
+- A selected file is attached to an agent task only after the user taps “К задаче”; sending it to providers requires a second confirmation. Absolute device paths are not sent.
+- Filza is an optional handoff for the selected folder when the installed Filza build supports its URL scheme; Filza itself is not embedded.
 - Provider keys must be created by the user with each provider; they are stored in iOS Keychain and are never embedded in the app. Free quotas and billing are controlled by provider accounts, so the app cannot promise every API will always remain free.
 - The workflow uses a standard Intel macOS 15 runner. Linux can run static checks, but the iOS SDK build and IPA packaging run on macOS.
 
@@ -24,14 +24,14 @@ Create each key in the provider's own account. The app stores it in iOS Keychain
 
 ## Build
 
-Push code to `main` or run the `iOS build and TrollStore IPA` workflow. It produces the Simulator app, `AgentWorkbench-TrollStore.ipa` (stable), and `AgentWorkbench-Access-Probe.ipa` (diagnostic). Install the stable IPA through TrollStore. Install the probe only if testing the extended-access crash; the app itself shows whether `/var/mobile` can be listed.
+Push code to `main` or run the `iOS build and TrollStore IPA` workflow. It produces the Simulator app and one standard sandboxed `AgentWorkbench-TrollStore.ipa`. Install that IPA through TrollStore.
 
 ## Next
 
-1. Test the small no-sandbox Access Probe on the iPhone; the regular sandboxed IPA remains the stable version.
+1. Test the selected-folder workflow and Filza handoff on a supported iOS 15+ device.
 2. Verify the five provider adapters with user-created keys and keep fallback on free routes only.
 3. Integrate a local GGUF inference runtime compatible with iOS 15 and test memory limits on-device.
-4. Expand resumable, user-approved agent tools without silent file uploads or paid-model fallbacks.
+4. Add file operations only inside the selected workspace, with explicit approval for each write; keep agent work resumable and visible.
 
 ## iOS 16.6 research
 

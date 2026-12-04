@@ -136,7 +136,9 @@ struct AgentsView: View {
                 .foregroundColor(.indigo)
             VStack(alignment: .leading, spacing: 4) {
                 Text(attachment.name).font(.subheadline.weight(.semibold))
-                Text(attachment.path).font(.caption2).foregroundColor(.secondary).lineLimit(2)
+                Text("Передача начнётся только после подтверждения запуска.")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
             }
             Spacer(minLength: 4)
             Button("Убрать") { appState.deviceAttachment = nil }

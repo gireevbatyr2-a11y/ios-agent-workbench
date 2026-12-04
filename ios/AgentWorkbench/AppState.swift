@@ -1,10 +1,8 @@
 import SwiftUI
 
 struct AgentFileAttachment {
-    let path: String
+    let name: String
     let content: String
-
-    var name: String { URL(fileURLWithPath: path).lastPathComponent }
 }
 
 @MainActor
