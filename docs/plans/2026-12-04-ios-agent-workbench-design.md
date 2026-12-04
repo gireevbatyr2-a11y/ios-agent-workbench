@@ -28,7 +28,7 @@ Provider keys belong to the user and must be entered in the app; the app cannot 
 
 - iOS 15 is the minimum target. The local inference library must be tested against that target and on physical devices; simulator compilation does not prove that a model fits a phone's memory or runs acceptably.
 - iOS may suspend work in the background. Long-running multi-agent jobs should be resumable and visibly checkpointed, not promised as an always-on server.
-- GitHub Actions built the Simulator app and packaged standard and TrollStore-extended IPAs successfully in run `47395162956` on `macos-15-intel`; artifacts still need installation testing on the iPhone 12 running iOS 16.6.
+- GitHub Actions built the Simulator app and packaged standard and TrollStore-extended IPAs successfully in run `47396495209` on `macos-15-intel`; artifacts still need installation testing on the iPhone 12 running iOS 16.6.
 - The TrollStore-specific entitlement is not for App Store distribution. The standard IPA remains sandboxed.
 
 ## Device-tool safeguards
