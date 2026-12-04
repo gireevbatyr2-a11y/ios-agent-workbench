@@ -13,9 +13,9 @@
 
 ## Current implementation
 
-The app includes a four-role sequential agent workflow (planner, analyst, critic, synthesizer), Keychain-based credential storage, GGUF file import, a read-only file browser, explicit file attachment, and Filza handoff. Five cloud adapters are integrated: OpenRouter's `openrouter/free`, Google Gemini Developer API, Groq, NVIDIA NIM, and Cloudflare Workers AI. Provider requests have not yet been live-tested with user credentials. The browser opens one folder at a time, previews only text files up to 256 KB, and does not crawl or modify the device. Sending an attached file to a cloud agent requires a separate confirmation.
+The app includes a four-role sequential agent workflow (planner, analyst, critic, synthesizer), Keychain-based credential storage, GGUF file import, Apple's document picker, and an optional Filza handoff. Five cloud adapters are integrated: OpenRouter's `openrouter/free`, Google Gemini Developer API, Groq, NVIDIA NIM, and Cloudflare Workers AI. Provider requests have not yet been live-tested with user credentials. A user-selected text file is previewed up to 256 KB; attaching it to a task and sending it to a cloud agent are separate, explicit actions.
 
-The normal sandboxed IPA is the stable version and has launched on-device. The previous TrollStore no-sandbox build crashed at launch. It has been removed from the default workflow. A minimal `AccessProbe` IPA is being added to test whether the entitlement itself launches and can list `/var/mobile`; it does not display file contents, make network requests, or change files. Keep the probe diagnostic-only until tested. Do not add a root helper or a new sandbox-escape exploit.
+The normal sandboxed IPA is the stable version and has launched on-device. The previous TrollStore no-sandbox build crashed at launch, so it is no longer distributed as the main app. A minimal `AccessProbe` IPA is built separately to test whether the entitlement itself launches and can list `/var/mobile`; it does not display file contents, make network requests, or change files. Keep the probe diagnostic-only until physically tested. Do not add a root helper or a new sandbox-escape exploit.
 
 The current local GGUF path imports and stores a model but does not run inference yet. The four agents run sequentially; they are not an unlimited or always-on parallel swarm. iOS can suspend background work, so long tasks must be resumable and visibly checkpointed.
 
@@ -32,8 +32,9 @@ Use native SwiftUI controls, semantic system colors, standard navigation and for
 - Minimum deployment target: iOS 15.
 - The standard IPA remains sandboxed. The separate probe is TrollStore-only and uses only `com.apple.private.security.no-sandbox` to diagnose the launch failure; it is not a root process and does not imply write access to protected system volumes.
 - GitHub Actions uses `macos-15-intel`; the previous successful build completed in under two minutes, avoiding the ARM runner queue delay.
-- Physical verification is required for TrollStore entitlement behavior, Filza handoff, and local model memory/performance.- The user's reference device is iPhone 12 on iOS 16.6. TrollStore supports this OS range, but the no-sandbox entitlement build crashed; the separate probe only lists `/var/mobile` and displays a result, with no file contents, writes, or network use.
-- Official Filza has a TrollStore build for iOS 15+, but some variants omit its URL scheme. FilzaJailedDS, FilzaSlop, Filza-27, and 3105 are documented for newer iOS ranges and do not list iOS 16.6. 3105 includes GPLv3 components. No code from these projects is bundled.
+- Physical verification is required for the TrollStore entitlement probe, Filza handoff, and local-model memory/performance. The reference device is an iPhone 12 on iOS 16.6.
+- The no-sandbox IPA crashed on that device; the separate probe only lists `/var/mobile` and displays a result, with no file contents, writes, or network use.
+- Official Filza 5.0.1 beta 6 lists iOS 15+ support; its normal TrollStore build has a `filza://` URL scheme, while a hidden variant does not. FilzaJailedDS targets iOS 17–18.7.1/26.0–26.0.1; FilzaSlop and Filza-27 focus on iOS 18/26/27; 3105 and notable forks list iOS 17/18/26 and selected iOS 27 betas. None publish iOS 16.6 support. 3105 includes GPLv3 code. We do not bundle these projects or their exploit code.
 
 ## Sequence
 

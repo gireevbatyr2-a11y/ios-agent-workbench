@@ -8,7 +8,7 @@ Native iOS 15+ AI workspace with a clear Local/Cloud switch, a four-role agent w
 - The standard sandboxed IPA is the stable build.
 - The previous extended IPA crashed at launch, so it is no longer distributed by the workflow. A tiny `Access Probe` IPA now checks the TrollStore no-sandbox entitlement without reading file contents, changing files, or using the network.
 - The probe is for diagnosis only. Do not treat extended filesystem access as working until it launches and reports a successful check on a device.
-- The app's device browser is read-only. It shows one folder at a time, previews selected text files up to 256 KB, and only attaches a file to an agent task after an explicit tap. Remote transfer requires a separate confirmation.
+- The Files screen uses Apple's document picker and an optional Filza handoff; it does not enumerate the filesystem. Preview is limited to text files up to 256 KB. The user must choose a file, attach it to a task, and confirm before remote transfer.
 - Provider keys must be created by the user with each provider; they are stored in iOS Keychain and are never embedded in the app. Free quotas and billing are controlled by provider accounts, so the app cannot promise every API will always remain free.
 - The workflow uses a standard Intel macOS 15 runner. Linux can run static checks, but the iOS SDK build and IPA packaging run on macOS.
 
@@ -35,4 +35,4 @@ Push code to `main` or run the `iOS build and TrollStore IPA` workflow. It produ
 
 ## iOS 16.6 research
 
-The official Filza TrollStore build lists iOS 15+ support, but some releases omit the `filza://` URL scheme. FilzaJailedDS, FilzaSlop, the Filza-27 fork, and 3105 target newer iOS ranges; their published compatibility does not include iOS 16.6. 3105 also has GPLv3 components. We do not bundle these projects or their exploit code into this app. See [official Filza](https://www.tigisoftware.com/default?p=439), [FilzaJailedDS](https://github.com/34306/FilzaJailedDS), [FilzaSlop](https://github.com/0xjohnnydev/FilzaSlop), [Filza-27](https://github.com/NightVibes33/Filza-27), and [3105](https://github.com/YangJiiii/3105).
+Official Filza 5.0.1 beta 6 lists iOS 15+ and has both a normal TrollStore IPA and a separate build without the `filza://` URL scheme; the app's handoff needs the normal build. FilzaJailedDS lists iOS 17–18.7.1 and 26.0–26.0.1; FilzaSlop and Filza-27 focus on iOS 18/26/27 and start at iOS 17. 3105 and visible forks list iOS 17/18/26 and selected iOS 27 betas, not iOS 16.6; original 3105 portions are GPLv3. None are bundled, and their exploit code is not used. See [official Filza](https://www.tigisoftware.com/default?p=439), [FilzaJailedDS](https://github.com/34306/FilzaJailedDS), [FilzaSlop](https://github.com/0xjohnnydev/FilzaSlop), [Filza-27](https://github.com/NightVibes33/Filza-27), and [3105](https://github.com/YangJiiii/3105).

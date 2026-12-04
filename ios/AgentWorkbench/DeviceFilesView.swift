@@ -5,169 +5,109 @@ import UIKit
 struct DeviceFilesView: View {
     @EnvironmentObject private var appState: AppState
     @StateObject private var browser = DeviceFileBrowser()
-    @State private var pathInput = "/var/mobile"
     @State private var isImporterPresented = false
 
     var body: some View {
-        VStack(spacing: 0) {
-                pathControl
-                safetyNote
-                if let statusMessage = browser.statusMessage {
-                    Text(statusMessage)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal)
-                        .padding(.top, 8)
-                }
-                if let errorMessage = browser.errorMessage {
-                    errorPanel(errorMessage)
-                } else {
-                    fileList
-                }
-            }
-            .navigationTitle("На устройстве")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItemGroup(placement: .navigationBarTrailing) {
-                    Button(action: goUp) {
-                        Image(systemName: "arrow.up")
-                    }
-                    .accessibilityLabel("На уровень выше")
-                    Button(action: openInFilza) {
-                        Image(systemName: "arrow.up.right.square")
-                    }
-                    .accessibilityLabel("Открыть путь в Filza")
-                }
-            }
-            .onAppear { browser.browse(pathInput) }
-            .fileImporter(isPresented: $isImporterPresented, allowedContentTypes: [.data]) { result in
-                switch result {
-                case .success(let url): browser.importDocument(url)
-                case .failure(let error): browser.errorMessage = error.localizedDescription
-                }
-            }
-            .sheet(item: $browser.preview) { preview in
-                NavigationView {
-                    ScrollView {
-                        Text(preview.content)
-                            .font(.system(.footnote, design: .monospaced))
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding()
-                    }
-                    .navigationTitle(preview.name)
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .navigationBarLeading) {
-                            Button("Закрыть") { browser.preview = nil }
-                        }
-                        ToolbarItem(placement: .navigationBarTrailing) {
-                            Button("В агенты") {
-                                appState.deviceAttachment = AgentFileAttachment(path: preview.path, content: preview.content)
-                                browser.preview = nil
-                                browser.statusMessage = "Файл прикреплён. Он не отправится агентам, пока ты отдельно не запустишь задачу и не подтвердишь передачу."
-                            }
-                        }
-                    }
-                }
-                .navigationViewStyle(.stack)
-        }
-    }
-
-    private var pathControl: some View {
-        HStack(spacing: 8) {
-            TextField("Абсолютный путь", text: $pathInput)
-                .textFieldStyle(.roundedBorder)
-                .keyboardType(.URL)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .onSubmit(openTypedPath)
-            Button("Открыть", action: openTypedPath)
-                .buttonStyle(.bordered)
-        }
-        .padding(.horizontal)
-        .padding(.top, 10)
-    }
-
-    private var safetyNote: some View {
-        HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "hand.raised")
-                .foregroundColor(.indigo)
-            Text("Только просмотр. Ничего не сканируется автоматически. Пока доступ к файловой системе проверяется, используй «Файлы» для выбора нужного документа.")
-                .font(.caption)
-                .foregroundColor(.secondary)
-        }
-        .padding(.horizontal)
-        .padding(.top, 8)
-    }
-
-    private var fileList: some View {
         List {
-            Section(header: Text(browser.currentPath).textSelection(.enabled)) {
-                ForEach(browser.entries) { entry in
-                    Button {
-                        if entry.isDirectory {
-                            browser.browse(entry.path)
-                            pathInput = entry.path
-                        } else {
-                            browser.open(entry)
-                        }
-                    } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: entry.isDirectory ? "folder" : "doc.text")
-                                .foregroundColor(entry.isDirectory ? .indigo : .secondary)
-                                .frame(width: 22)
-                            Text(entry.name)
-                                .lineLimit(1)
-                            Spacer(minLength: 8)
-                            Text(entry.sizeLabel)
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                        }
-                    }
-                    .buttonStyle(.plain)
+            Section {
+                Button {
+                    isImporterPresented = true
+                } label: {
+                    Label("Выбрать файл", systemImage: "doc.badge.plus")
+                }
+                .buttonStyle(.plain)
+
+                Button(action: openInFilza) {
+                    Label("Открыть Filza", systemImage: "arrow.up.right.square")
+                }
+                .buttonStyle(.plain)
+            } footer: {
+                Text("Приложение получает доступ только к файлу, который ты выберешь. Просмотр ограничен текстовыми файлами до 256 КБ.")
+            }
+
+            Section {
+                Label("Безопасный режим", systemImage: "hand.raised")
+                    .foregroundColor(.primary)
+                Text("Ничего не сканируется и не меняется автоматически. Чтобы отдать выбранный текст ИИ, нажми «В агенты», затем подтверди передачу в облако.")
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+            }
+
+            Section {
+                Link("Официальная страница Filza для TrollStore", destination: URL(string: "https://www.tigisoftware.com/default?p=439")!)
+                Text("Некоторые версии Filza не поддерживают открытие по ссылке из других приложений.")
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+            }
+
+            if let statusMessage = browser.statusMessage {
+                Section {
+                    Text(statusMessage)
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
                 }
             }
         }
         .listStyle(.insetGrouped)
-    }
-
-    private func errorPanel(_ message: String) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Image(systemName: "lock.doc")
-                .font(.largeTitle)
-                .foregroundColor(.secondary)
-            Text(message)
-                .font(.subheadline)
-            Button("Выбрать файл через «Файлы»") { isImporterPresented = true }
-                .buttonStyle(.borderedProminent)
+        .navigationTitle("Файлы")
+        .navigationBarTitleDisplayMode(.inline)
+        .fileImporter(isPresented: $isImporterPresented, allowedContentTypes: [.data], allowsMultipleSelection: false) { result in
+            switch result {
+            case .success(let urls):
+                guard let url = urls.first else { return }
+                browser.importDocument(url)
+            case .failure(let error):
+                browser.errorMessage = error.localizedDescription
+            }
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-    }
-
-    private func goUp() {
-        browser.goUp()
-        pathInput = browser.currentPath
-    }
-
-    private func openTypedPath() {
-        browser.browse(pathInput)
+        .sheet(item: $browser.preview) { preview in
+            NavigationView {
+                ScrollView {
+                    Text(preview.content)
+                        .font(.system(.footnote, design: .monospaced))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding()
+                }
+                .navigationTitle(preview.name)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        Button("Закрыть") { browser.preview = nil }
+                    }
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        Button("В агенты") {
+                            appState.deviceAttachment = AgentFileAttachment(path: preview.name, content: preview.content)
+                            browser.preview = nil
+                            browser.statusMessage = "Файл прикреплён. Передача начнётся только после отдельного подтверждения задачи."
+                        }
+                    }
+                }
+            }
+            .navigationViewStyle(.stack)
+        }
+        .alert("Не удалось открыть файл", isPresented: Binding(
+            get: { browser.errorMessage != nil },
+            set: { if !$0 { browser.errorMessage = nil } }
+        )) {
+            Button("Понятно", role: .cancel) { browser.errorMessage = nil }
+        } message: {
+            Text(browser.errorMessage ?? "")
+        }
     }
 
     private func openInFilza() {
         var components = URLComponents()
         components.scheme = "filza"
         components.host = "view"
-        components.path = browser.currentPath
+        components.path = "/var/mobile"
         guard let url = components.url else {
-            browser.statusMessage = "Не удалось сформировать ссылку для Filza."
+            browser.statusMessage = "Не удалось открыть Filza."
             return
         }
         UIApplication.shared.open(url, options: [:]) { opened in
             if !opened {
-                browser.statusMessage = "Filza не открыл ссылку. Проверь, что установлена версия Filza с URL scheme."
+                browser.statusMessage = "В этой сборке Filza нет ссылки для открытия из приложения. Открой Filza отдельно."
             }
         }
     }
