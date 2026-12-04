@@ -1,6 +1,6 @@
 # iOS Agent Workbench — initial design
 
-**Status:** Bootstrap in progress · 2026-12-04
+**Status:** First runnable build complete · 2026-12-04
 
 ## Confirmed product intent
 
@@ -14,6 +14,10 @@
 
 ## First implementation boundary
 
+## Implemented foundation
+
+The app now has a four-role sequential agent run (planner, analyst, critic, synthesizer) routed through connected provider APIs, plus a quota-aware fallback path. It does not yet call web search or device tools, and it is not a true parallel multi-agent runtime. The first successful macOS CI run produced a sandboxed IPA and an optional TrollStore-extended IPA; neither has been installed or tested on the iOS 16.6 device yet.
+
 Keep the ordinary iOS app sandboxed. Package a second, clearly labelled TrollStore-only IPA with the documented `com.apple.private.security.no-sandbox` entitlement, added with `ldid`. Do not add root-helper, platform-application, or launch-daemon entitlements. The extended app is not a root process and does not promise write access to protected system volumes.
 
 ## Model routing rules
@@ -24,7 +28,7 @@ Provider keys belong to the user and must be entered in the app; the app cannot 
 
 - iOS 15 is the minimum target. The local inference library must be tested against that target and on physical devices; simulator compilation does not prove that a model fits a phone's memory or runs acceptably.
 - iOS may suspend work in the background. Long-running multi-agent jobs should be resumable and visibly checkpointed, not promised as an always-on server.
-- GitHub Actions is configured to build a Simulator app and package standard and TrollStore-extended IPAs. The workflow has not yet completed on a GitHub-hosted macOS runner.
+- GitHub Actions built the Simulator app and packaged standard and TrollStore-extended IPAs successfully in run `47389086545`; the artifacts still need installation testing on a physical device.
 - The TrollStore-specific entitlement is not for App Store distribution. The standard IPA remains sandboxed.
 
 ## Device-tool safeguards
@@ -36,7 +40,7 @@ The extended profile may access files outside the app container on compatible Tr
 1. Bootstrap app shell, model-file import, Keychain credential storage, and GitHub Actions IPA packaging.
 2. Implement and test provider adapters, a free-model catalog, and quota-aware fallback with a clear cost guard.
 3. Integrate a local GGUF inference runtime; validate iOS 15 compatibility, memory handling, and device performance.
-4. Add durable project files, agent orchestration/checkpoints, and scoped tools, then expand provider coverage.
+4. Add durable project context, resumable agent checkpoints, and a scoped tool registry; expand provider coverage without silently routing to paid models.
 5. Implement the consent-gated device file browser and Filza handoff; validate the extended IPA on the iOS 16.6 target before enabling file tools.
 
 References: [TrollStore](https://github.com/opa334/TrollStore) · [Apple app sandbox](https://support.apple.com/guide/security/app-sandbox-sec15bfe098e/web) · [Filza user guide](https://www.tigisoftware.com/default?page_id=177)
