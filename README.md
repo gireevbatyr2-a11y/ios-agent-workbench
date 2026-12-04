@@ -1,6 +1,6 @@
 # iOS Agent Workbench
 
-Native iOS 15+ AI workspace with a Local/Cloud switch, a four-role agent workflow, and a user-selected project folder. The standard TrollStore IPA launched on the reference device. Agents can read a selected text file only after confirmation; full-device/root access is not available without a supported system-level method. Local GGUF inference is not integrated yet.
+Native iOS 15+ AI workspace with a Local/Cloud switch, a four-role agent workflow, and a user-selected project folder. The earlier sandboxed baseline launched on-device; the current build compiles in CI and adds the chosen-folder workspace, which still needs physical verification. Agents can read a selected text file only after confirmation; full-device/root access is not available without a supported system-level method. Local GGUF inference is not integrated yet.
 
 ## Current build
 
@@ -24,7 +24,7 @@ Create each key in the provider's own account. The app stores it in iOS Keychain
 
 ## Build
 
-Push code to `main` or run the `iOS build and TrollStore IPA` workflow. It produces the Simulator app and one standard sandboxed `AgentWorkbench-TrollStore.ipa`. Install that IPA through TrollStore.
+Push code to `main` or run the `iOS build and TrollStore IPA` workflow. The latest successful run is [#47420522243](https://github.com/gireevbatyr2-a11y/ios-agent-workbench/actions/runs/47420522243). It produces the Simulator app and one standard sandboxed `AgentWorkbench-TrollStore.ipa`. Install that IPA through TrollStore.
 
 ## Next
 

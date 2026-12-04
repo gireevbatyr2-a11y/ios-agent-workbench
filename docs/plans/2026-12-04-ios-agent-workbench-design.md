@@ -15,7 +15,7 @@
 
 The app includes a four-role sequential agent workflow (planner, analyst, critic, synthesizer), Keychain-based credential storage, GGUF file import, a user-selected folder bookmark, and an optional Filza handoff for that folder. Five cloud adapters are integrated: OpenRouter's `openrouter/free`, Google Gemini Developer API, Groq, NVIDIA NIM, and Cloudflare Workers AI. Provider requests have not yet been live-tested with user credentials. The app reads UTF-8 text files up to 256 KB only inside the user-selected workspace. Attaching a file and sending it to a cloud agent require separate explicit actions; device paths are not sent.
 
-The normal sandboxed TrollStore IPA is the stable version and has launched on-device. A private no-sandbox experiment crashed and has been removed. Do not embed Filza binaries, request private sandbox entitlements, add a root helper, or implement a new sandbox-escape exploit. The supported file boundary is the folder the user chose in Apple's document picker.
+The earlier normal sandboxed TrollStore IPA launched on-device. The current build adds the selected-folder workspace and has compiled successfully in CI; its physical behavior still needs verification. A private no-sandbox experiment crashed and has been removed. Do not embed Filza binaries, request private sandbox entitlements, add a root helper, or implement a new sandbox-escape exploit. The supported file boundary is the folder the user chose in Apple's document picker.
 
 The current local GGUF path imports and stores a model but does not run inference yet. The four agents run sequentially; they are not an unlimited or always-on parallel swarm. iOS can suspend background work, so long tasks must be resumable and visibly checkpointed.
 
