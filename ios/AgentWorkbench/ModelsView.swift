@@ -114,6 +114,8 @@ private struct ProviderListView: View {
     var body: some View {
         List {
             ForEach(ProviderDefinition.all) { provider in
+                let connected = provider.isConnected(using: vault)
+                let hasCredentials = provider.hasCredentials(using: vault)
                 NavigationLink(destination: ProviderDetailView(provider: provider)) {
                     HStack(spacing: 12) {
                         Image(systemName: "cloud")
@@ -128,9 +130,9 @@ private struct ProviderListView: View {
                                 .lineLimit(2)
                         }
                         Spacer()
-                        Text(provider.isConnected(using: vault) ? "Подключён" : "Добавить")
+                        Text(connected ? "Подключён" : (hasCredentials ? "Проверь $0" : "Добавить"))
                             .font(.caption)
-                            .foregroundColor(provider.isConnected(using: vault) ? .green : .secondary)
+                            .foregroundColor(connected ? .green : .secondary)
                     }
                     .padding(.vertical, 3)
                 }
@@ -146,6 +148,7 @@ private struct ProviderDetailView: View {
     let provider: ProviderDefinition
     @State private var keyDraft = ""
     @State private var accountIDDraft = ""
+    @State private var freeAccountConfirmed = false
     @State private var message: String?
     @State private var isConnected = false
     private let vault = KeychainVault()
@@ -165,19 +168,29 @@ private struct ProviderDetailView: View {
                         .autocorrectionDisabled()
                     Link("Открыть Cloudflare Dashboard", destination: URL(string: "https://dash.cloudflare.com/")!)
                 }
+                if provider.requiresFreeAccountConfirmation {
+                    Toggle("Использовать только бесплатную квоту", isOn: $freeAccountConfirmed)
+                        .onChange(of: freeAccountConfirmed) { confirmed in
+                            UserDefaults.standard.set(confirmed, forKey: provider.freeAccountConfirmationKey)
+                            isConnected = provider.isConnected(using: vault)
+                        }
+                    Text("Подтверди, что платное списание отключено у провайдера. Пока переключатель выключен, запросы туда не отправляются.")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                }
                 SecureField("Вставь API-ключ или токен", text: $keyDraft)
                     .textContentType(.password)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 Button("Сохранить на этом iPhone", action: saveKey)
-                    .disabled(keyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (provider.requiresAccountID && accountIDDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+                    .disabled(keyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (provider.requiresAccountID && accountIDDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) || (provider.requiresFreeAccountConfirmation && !freeAccountConfirmed))
                 Link("Получить ключ у провайдера", destination: provider.keyPage)
-                if isConnected {
+                if provider.hasCredentials(using: vault) {
                     Button("Отключить сервис", role: .destructive, action: deleteKey)
                 }
             }
             Section {
-                Text("Бесплатная квота зависит от тарифа твоего аккаунта. Автопереход передаст запрос следующему подключённому сервису; приложение не выбирает платную модель, но не может изменить биллинг провайдера.")
+                Text("Приложение не видит настройки биллинга. Переключай бесплатный маршрут только после проверки, что провайдер не спишет деньги.")
                     .font(.footnote)
                     .foregroundColor(.secondary)
             }
@@ -192,6 +205,7 @@ private struct ProviderDetailView: View {
         .navigationTitle(provider.name)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
+            freeAccountConfirmed = !provider.requiresFreeAccountConfirmation || UserDefaults.standard.bool(forKey: provider.freeAccountConfirmationKey)
             isConnected = provider.isConnected(using: vault)
             if provider.requiresAccountID {
                 accountIDDraft = (try? vault.read(for: provider.accountIDKey)) ?? ""
@@ -200,7 +214,14 @@ private struct ProviderDetailView: View {
     }
 
     private func saveKey() {
+        guard !provider.requiresFreeAccountConfirmation || freeAccountConfirmed else {
+            message = "Сначала подтверди, что платных списаний не будет."
+            return
+        }
         do {
+            if provider.requiresFreeAccountConfirmation {
+                UserDefaults.standard.set(true, forKey: provider.freeAccountConfirmationKey)
+            }
             try vault.save(keyDraft.trimmingCharacters(in: .whitespacesAndNewlines), for: provider.id)
             if provider.requiresAccountID {
                 try vault.save(accountIDDraft.trimmingCharacters(in: .whitespacesAndNewlines), for: provider.accountIDKey)
@@ -219,6 +240,8 @@ private struct ProviderDetailView: View {
             if provider.requiresAccountID {
                 try vault.delete(for: provider.accountIDKey)
             }
+            UserDefaults.standard.removeObject(forKey: provider.freeAccountConfirmationKey)
+            freeAccountConfirmed = false
             isConnected = false
             message = "Сервис отключён."
         } catch {

@@ -12,12 +12,18 @@ struct ProviderDefinition: Identifiable {
     let protocolType: ProtocolType
     let keyPage: URL
     let requiresAccountID: Bool
+    let requiresFreeAccountConfirmation: Bool
 
     var accountIDKey: String { "\(id).accountID" }
+    var freeAccountConfirmationKey: String { "provider.free.confirmed.\(id)" }
+
+    func hasCredentials(using vault: KeychainVault) -> Bool {
+        vault.hasKey(for: id) && (!requiresAccountID || vault.hasKey(for: accountIDKey))
+    }
 
     func isConnected(using vault: KeychainVault) -> Bool {
-        guard vault.hasKey(for: id) else { return false }
-        return !requiresAccountID || vault.hasKey(for: accountIDKey)
+        guard hasCredentials(using: vault) else { return false }
+        return !requiresFreeAccountConfirmation || UserDefaults.standard.bool(forKey: freeAccountConfirmationKey)
     }
 
     static let all: [ProviderDefinition] = [
@@ -30,7 +36,8 @@ struct ProviderDefinition: Identifiable {
             endpoint: URL(string: "https://openrouter.ai/api/v1/chat/completions")!,
             protocolType: .openAICompatible,
             keyPage: URL(string: "https://openrouter.ai/settings/keys")!,
-            requiresAccountID: false
+            requiresAccountID: false,
+            requiresFreeAccountConfirmation: false
         ),
         ProviderDefinition(
             id: "gemini",
@@ -41,7 +48,8 @@ struct ProviderDefinition: Identifiable {
             endpoint: URL(string: "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent")!,
             protocolType: .gemini,
             keyPage: URL(string: "https://aistudio.google.com/app/apikey")!,
-            requiresAccountID: false
+            requiresAccountID: false,
+            requiresFreeAccountConfirmation: true
         ),
         ProviderDefinition(
             id: "groq",
@@ -52,7 +60,8 @@ struct ProviderDefinition: Identifiable {
             endpoint: URL(string: "https://api.groq.com/openai/v1/chat/completions")!,
             protocolType: .openAICompatible,
             keyPage: URL(string: "https://console.groq.com/keys")!,
-            requiresAccountID: false
+            requiresAccountID: false,
+            requiresFreeAccountConfirmation: true
         ),
         ProviderDefinition(
             id: "nvidia",
@@ -63,7 +72,8 @@ struct ProviderDefinition: Identifiable {
             endpoint: URL(string: "https://integrate.api.nvidia.com/v1/chat/completions")!,
             protocolType: .openAICompatible,
             keyPage: URL(string: "https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b")!,
-            requiresAccountID: false
+            requiresAccountID: false,
+            requiresFreeAccountConfirmation: true
         ),
         ProviderDefinition(
             id: "cloudflare",
@@ -74,7 +84,8 @@ struct ProviderDefinition: Identifiable {
             endpoint: URL(string: "https://api.cloudflare.com/client/v4/accounts")!,
             protocolType: .cloudflare,
             keyPage: URL(string: "https://dash.cloudflare.com/profile/api-tokens")!,
-            requiresAccountID: true
+            requiresAccountID: true,
+            requiresFreeAccountConfirmation: true
         )
     ]
 }
