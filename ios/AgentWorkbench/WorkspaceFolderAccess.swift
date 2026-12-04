@@ -141,6 +141,7 @@ final class WorkspaceFolderAccess: ObservableObject {
             let maximumEntries = 500
             let textExtensions: Set<String> = ["txt", "md", "json", "yaml", "yml", "csv", "swift", "py", "ts", "tsx", "js", "jsx", "html", "css", "xml", "plist", "log", "sh", "toml", "ini", "conf"]
 
+            @MainActor
             func collect(from directory: URL, relativeTo basePath: String, depth: Int) throws {
                 guard depth <= 3, visited < maximumEntries else { return }
                 for entry in try listEntries(in: directory, relativePath: basePath) {
