@@ -1,52 +1,96 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct ModelsView: View {
+struct SettingsView: View {
     @EnvironmentObject private var appState: AppState
-    @State private var isImporterPresented = false
-    @State private var keyDrafts: [String: String] = [:]
-    @State private var keyStatus: String?
     private let vault = KeychainVault()
+
+    private var connectedProviderCount: Int {
+        ProviderDefinition.all.filter { vault.hasKey(for: $0.id) }.count
+    }
 
     var body: some View {
         NavigationView {
             List {
-                Section(header: Text("Локальные модели")) {
-                    Button {
-                        isImporterPresented = true
-                    } label: {
-                        Label("Импортировать GGUF из Файлов", systemImage: "square.and.arrow.down")
+                Section("Модели") {
+                    NavigationLink(destination: LocalModelsView()) {
+                        HStack {
+                            Label("На устройстве", systemImage: "iphone")
+                            Spacer()
+                            Text(appState.localModels.models.isEmpty ? "Не добавлена" : "\(appState.localModels.models.count) добавлено")
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                        }
                     }
-                    ForEach(appState.localModels.models) { model in
+                    NavigationLink(destination: ProviderListView()) {
+                        HStack {
+                            Label("Облачные сервисы", systemImage: "cloud")
+                            Spacer()
+                            Text(connectedProviderCount == 0 ? "Не подключены" : "\(connectedProviderCount) подключено")
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                }
+                Section("Приложение") {
+                    NavigationLink(destination: GitHubView()) {
+                        Label("Сборки приложения", systemImage: "arrow.down.circle")
+                    }
+                }
+                Section {
+                    Text("Ключи сервисов можно создать у самих провайдеров. Приложение не получает и не хранит чужие ключи.")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                }
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle("Настройки")
+        }
+        .navigationViewStyle(.stack)
+    }
+}
+
+private struct LocalModelsView: View {
+    @EnvironmentObject private var appState: AppState
+    @State private var isImporterPresented = false
+
+    var body: some View {
+        List {
+            Section {
+                Button {
+                    isImporterPresented = true
+                } label: {
+                    Label("Добавить модель из Файлов", systemImage: "plus.circle")
+                }
+                ForEach(appState.localModels.models) { model in
+                    HStack {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(model.name).font(.headline)
+                            Text(model.name)
                             Text(model.sizeLabel + " · GGUF")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }
+                        Spacer()
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundColor(.green)
                     }
-                    Text("Эта сборка умеет импортировать и хранить GGUF. Запуск локальной генерации подключается следующим этапом.")
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
                 }
-
-                Section(header: Text("Облачные провайдеры")) {
-                    Text("Ключи хранятся в Keychain только на этом iPhone. При автопереходе следующий подключённый сервис получит весь контекст беседы. Бесплатные лимиты и возможная оплата определяются настройками аккаунта у самого провайдера.")
+            } header: {
+                Text("Модель на устройстве")
+            } footer: {
+                Text("Файл останется на iPhone. Запуск локальной модели подключается отдельно.")
+            }
+            if let status = appState.localModels.statusMessage {
+                Section {
+                    Text(status)
                         .font(.footnote)
                         .foregroundColor(.secondary)
-                    ForEach(ProviderDefinition.all) { provider in
-                        providerRow(provider)
-                    }
-                    if let keyStatus {
-                        Text(keyStatus)
-                            .font(.footnote)
-                            .foregroundColor(.secondary)
-                    }
                 }
             }
-            .navigationTitle("Модели")
         }
-        .navigationViewStyle(.stack)
+        .listStyle(.insetGrouped)
+        .navigationTitle("На устройстве")
+        .navigationBarTitleDisplayMode(.inline)
         .fileImporter(isPresented: $isImporterPresented, allowedContentTypes: [.data], allowsMultipleSelection: false) { result in
             switch result {
             case .success(let urls):
@@ -62,64 +106,105 @@ struct ModelsView: View {
         }
         .onAppear { appState.localModels.reload() }
     }
+}
 
-    private func providerRow(_ provider: ProviderDefinition) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(provider.name).font(.headline)
-                Spacer()
-                Text(vault.hasKey(for: provider.id) ? "Подключён" : "Нужен ключ")
-                    .font(.caption.weight(.medium))
-                    .foregroundColor(vault.hasKey(for: provider.id) ? .green : .secondary)
-            }
-            Text(provider.description)
-                .font(.caption)
-                .foregroundColor(.secondary)
-            Text(provider.freeAccessNote)
-                .font(.caption2)
-                .foregroundColor(.secondary)
-            SecureField("API-ключ", text: keyBinding(for: provider.id))
-                .textContentType(.password)
-                .textFieldStyle(.roundedBorder)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-            HStack {
-                Button("Сохранить ключ") { saveKey(for: provider.id) }
-                    .disabled(keyDrafts[provider.id, default: ""].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                if vault.hasKey(for: provider.id) {
-                    Button("Отключить", role: .destructive) { deleteKey(for: provider.id) }
+private struct ProviderListView: View {
+    private let vault = KeychainVault()
+
+    var body: some View {
+        List {
+            ForEach(ProviderDefinition.all) { provider in
+                NavigationLink(destination: ProviderDetailView(provider: provider)) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "cloud")
+                            .foregroundColor(.accentColor)
+                            .frame(width: 24)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(provider.name)
+                                .foregroundColor(.primary)
+                            Text(provider.description)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                                .lineLimit(2)
+                        }
+                        Spacer()
+                        Text(vault.hasKey(for: provider.id) ? "Подключён" : "Добавить")
+                            .font(.caption)
+                            .foregroundColor(vault.hasKey(for: provider.id) ? .green : .secondary)
+                    }
+                    .padding(.vertical, 3)
                 }
-                Spacer()
-                Link("Создать ключ", destination: provider.keyPage)
-                    .font(.caption)
             }
         }
-        .padding(.vertical, 6)
+        .listStyle(.insetGrouped)
+        .navigationTitle("Облачные сервисы")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct ProviderDetailView: View {
+    let provider: ProviderDefinition
+    @State private var keyDraft = ""
+    @State private var message: String?
+    @State private var isConnected = false
+    private let vault = KeychainVault()
+
+    var body: some View {
+        Form {
+            Section {
+                Text(provider.description)
+                Text(provider.freeAccessNote)
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+            }
+            Section("Подключение") {
+                SecureField("Вставь свой API-ключ", text: $keyDraft)
+                    .textContentType(.password)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button("Сохранить на этом iPhone", action: saveKey)
+                    .disabled(keyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Link("Получить ключ у провайдера", destination: provider.keyPage)
+                if isConnected {
+                    Button("Отключить сервис", role: .destructive, action: deleteKey)
+                }
+            }
+            Section {
+                Text("Бесплатная квота зависит от тарифа твоего аккаунта. Автопереход передаст запрос следующему подключённому сервису; приложение не выбирает платную модель, но не может изменить биллинг провайдера.")
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+            }
+            if let message {
+                Section {
+                    Text(message)
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                }
+            }
+        }
+        .navigationTitle(provider.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { isConnected = vault.hasKey(for: provider.id) }
     }
 
-    private func keyBinding(for id: String) -> Binding<String> {
-        Binding(
-            get: { keyDrafts[id, default: ""] },
-            set: { keyDrafts[id] = $0 }
-        )
-    }
-
-    private func saveKey(for id: String) {
+    private func saveKey() {
         do {
-            try vault.save(keyDrafts[id, default: ""].trimmingCharacters(in: .whitespacesAndNewlines), for: id)
-            keyDrafts[id] = ""
-            keyStatus = "Ключ сохранён в Keychain этого устройства."
+            try vault.save(keyDraft.trimmingCharacters(in: .whitespacesAndNewlines), for: provider.id)
+            keyDraft = ""
+            isConnected = true
+            message = "Сервис подключён. Ключ хранится в защищённом хранилище iOS."
         } catch {
-            keyStatus = error.localizedDescription
+            message = error.localizedDescription
         }
     }
 
-    private func deleteKey(for id: String) {
+    private func deleteKey() {
         do {
-            try vault.delete(for: id)
-            keyStatus = "Ключ удалён с этого устройства."
+            try vault.delete(for: provider.id)
+            isConnected = false
+            message = "Сервис отключён."
         } catch {
-            keyStatus = error.localizedDescription
+            message = error.localizedDescription
         }
     }
 }

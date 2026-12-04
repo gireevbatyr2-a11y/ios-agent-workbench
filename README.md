@@ -1,20 +1,24 @@
 # iOS Agent Workbench
 
-A native iOS 15+ AI workbench with local-model and provider modes, a project workspace, cooperating agents, and user-approved tools. The four-role agent pipeline and read-only device file browser compile in CI; local GGUF inference and physical-device testing remain unfinished.
+Native iOS 15+ AI workspace with a clear Local/Cloud switch, a four-role agent workflow, a read-only file browser, and simple provider settings. The standard TrollStore IPA launched on a physical device. Local GGUF inference is not integrated yet.
 
 ## Current build
 
-- SwiftUI app generated from `project.yml` with XcodeGen; minimum target iOS 15.
-- GitHub Actions is configured to build the Simulator app and package two device IPAs: a standard sandboxed IPA and an optional TrollStore-only extended IPA.
-- The extended IPA applies TrollStore's documented `com.apple.private.security.no-sandbox` entitlement with `ldid`. It does not include root-helper or platform-application entitlements and is not an App Store build.
-- GitHub Actions completed successfully on the Intel macOS 15 runner in 2m46s (run `47396495209`); both device IPA variants were produced.
-- Provider keys are entered by the user and stored in iOS Keychain; no key is embedded in the repository.
-- Automatic fallback is limited to connected providers and quota/rate-limit failures. The first version does not guarantee every route is free; verify account billing and model pricing before connecting a provider.
+- SwiftUI app generated from `project.yml`; minimum target iOS 15.
+- The standard sandboxed IPA is the stable build.
+- The previous extended IPA crashed at launch, so it is no longer distributed by the workflow. A tiny `Access Probe` IPA now checks the TrollStore no-sandbox entitlement without reading file contents, changing files, or using the network.
+- The probe is for diagnosis only. Do not treat extended filesystem access as working until it launches and reports a successful check on a device.
+- The app's device browser is read-only. It shows one folder at a time, previews selected text files up to 256 KB, and only attaches a file to an agent task after an explicit tap. Remote transfer requires a separate confirmation.
+- Provider keys must be created by the user with each provider; they are stored in iOS Keychain and are never embedded in the app. Free quotas and billing are controlled by provider accounts, so the app cannot promise every API will always remain free.
+- The workflow uses a standard Intel macOS 15 runner. Linux can run static checks, but the iOS SDK build and IPA packaging run on macOS.
 
-## Build artifacts
+## Build
 
-Push code to `main` or run the `iOS build and TrollStore IPA` workflow. The successful Intel-runner build [47396495209](https://github.com/gireevbatyr2-a11y/ios-agent-workbench/actions/runs/47396495209) uploaded the Simulator `.app`, `AgentWorkbench-TrollStore.ipa` (sandboxed), and `AgentWorkbench-TrollStore-Extended.ipa` (TrollStore-only extended access). The extended entitlement removes the app sandbox on compatible TrollStore installations, but does not make the process root or grant guaranteed write access to protected system volumes. Device tools must remain opt-in, read-only by default, and must ask before sending file contents to a provider.
+Push code to `main` or run the `iOS build and TrollStore IPA` workflow. It produces the Simulator app, `AgentWorkbench-TrollStore.ipa` (stable), and `AgentWorkbench-Access-Probe.ipa` (diagnostic). Install the stable IPA through TrollStore. Install the probe only if testing the extended-access crash; the app itself shows whether `/var/mobile` can be listed.
 
-## Product direction
+## Next
 
-See `docs/plans/2026-12-04-ios-agent-workbench-design.md`. The standard app uses iOS document access; the extended IPA adds an opt-in read-only file browser and Filza handoff. The code compiles, but access paths and Filza handoff still need verification on the iPhone 12 running iOS 16.6. No jailbreak is required for this initial mode. Do not paste provider API keys into chat or source files.
+1. Diagnose the extended IPA using the small probe; keep the stable IPA as the default.
+2. Finish the native settings and provider setup flow, then expand the vetted free-model catalog.
+3. Integrate a local GGUF inference runtime compatible with iOS 15 and test memory limits on-device.
+4. Add resumable, user-approved agent tools without silent file uploads or paid-model fallbacks.

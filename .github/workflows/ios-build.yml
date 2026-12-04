@@ -41,7 +41,7 @@ jobs:
           -derivedDataPath build
           CODE_SIGNING_ALLOWED=NO
           build
-      - name: Build unsigned iOS device app
+      - name: Build unsigned main app
         run: >-
           xcodebuild
           -project AgentWorkbench.xcodeproj
@@ -53,21 +53,35 @@ jobs:
           CODE_SIGNING_ALLOWED=NO
           CODE_SIGNING_REQUIRED=NO
           build
-      - name: Package sandboxed and TrollStore-extended IPAs
+      - name: Build unsigned access probe
+        run: >-
+          xcodebuild
+          -project AgentWorkbench.xcodeproj
+          -scheme AccessProbe
+          -sdk iphoneos
+          -configuration Release
+          -destination 'generic/platform=iOS'
+          -derivedDataPath build
+          CODE_SIGNING_ALLOWED=NO
+          CODE_SIGNING_REQUIRED=NO
+          build
+      - name: Package stable IPA and diagnostic probe
         run: |
           set -euo pipefail
           APP_PATH="build/Build/Products/Release-iphoneos/AgentWorkbench.app"
+          PROBE_PATH="build/Build/Products/Release-iphoneos/AccessProbe.app"
           test -d "$APP_PATH"
-          EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP_PATH/Info.plist")
-          mkdir -p build/ipa/sandboxed/Payload build/ipa/extended/Payload
+          test -d "$PROBE_PATH"
+          PROBE_EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$PROBE_PATH/Info.plist")
+          mkdir -p build/ipa/sandboxed/Payload build/ipa/probe/Payload
           ditto "$APP_PATH" build/ipa/sandboxed/Payload/AgentWorkbench.app
-          ditto "$APP_PATH" build/ipa/extended/Payload/AgentWorkbench.app
-          ldid -Sentitlements/AgentWorkbench.TrollStore.entitlements "build/ipa/extended/Payload/AgentWorkbench.app/$EXECUTABLE"
-          ldid -e "build/ipa/extended/Payload/AgentWorkbench.app/$EXECUTABLE" | grep -q 'com.apple.private.security.no-sandbox'
+          ditto "$PROBE_PATH" build/ipa/probe/Payload/AccessProbe.app
+          ldid -Sentitlements/AgentWorkbench.TrollStore.entitlements "build/ipa/probe/Payload/AccessProbe.app/$PROBE_EXECUTABLE"
+          ldid -e "build/ipa/probe/Payload/AccessProbe.app/$PROBE_EXECUTABLE" | grep -q 'com.apple.private.security.no-sandbox'
           (cd build/ipa/sandboxed && /usr/bin/zip -qr ../AgentWorkbench-TrollStore.ipa Payload)
-          (cd build/ipa/extended && /usr/bin/zip -qr ../AgentWorkbench-TrollStore-Extended.ipa Payload)
+          (cd build/ipa/probe && /usr/bin/zip -qr ../AgentWorkbench-Access-Probe.ipa Payload)
           test -s build/ipa/AgentWorkbench-TrollStore.ipa
-          test -s build/ipa/AgentWorkbench-TrollStore-Extended.ipa
+          test -s build/ipa/AgentWorkbench-Access-Probe.ipa
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
@@ -75,6 +89,6 @@ jobs:
           path: |
             build/Build/Products/Debug-iphonesimulator/AgentWorkbench.app
             build/ipa/AgentWorkbench-TrollStore.ipa
-            build/ipa/AgentWorkbench-TrollStore-Extended.ipa
+            build/ipa/AgentWorkbench-Access-Probe.ipa
           if-no-files-found: error
           retention-days: 14

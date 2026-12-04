@@ -26,5 +26,5 @@ enum InferenceMode: String, CaseIterable, Identifiable {
     case providers
 
     var id: String { rawValue }
-    var title: String { self == .onDevice ? "Локальная" : "Провайдеры" }
+    var title: String { self == .onDevice ? "На устройстве" : "Облако" }
 }

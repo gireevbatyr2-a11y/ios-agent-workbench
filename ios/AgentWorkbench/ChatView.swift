@@ -37,10 +37,10 @@ struct ChatView: View {
                 if messages.isEmpty {
                     EmptyStateView(
                         symbol: "sparkles",
-                        title: "Рабочий чат",
+                        title: "Чат с ИИ",
                         detail: appState.mode == .onDevice
-                            ? "Импортируй GGUF-модель во вкладке «Модели»."
-                            : "Запрос уйдёт первому подключённому провайдеру. При ошибке квоты попробую следующий."
+                            ? "Локальный запуск подключается. Сейчас выбери режим «Облако» или добавь модель в Настройках."
+                            : "Подключи сервис в Настройках и напиши вопрос."
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
@@ -57,7 +57,7 @@ struct ChatView: View {
                 HStack(alignment: .bottom, spacing: 10) {
                     TextField("Напиши запрос…", text: $prompt)
                         .textFieldStyle(.roundedBorder)
-                        .disabled(isSending)
+                        .disabled(isSending || appState.mode == .onDevice)
                         .onSubmit(send)
                     Button(action: send) {
                         if isSending {
@@ -67,12 +67,12 @@ struct ChatView: View {
                                 .font(.title2)
                         }
                     }
-                    .disabled(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSending)
+                    .disabled(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSending || appState.mode == .onDevice)
                     .accessibilityLabel("Отправить")
                 }
                 .padding()
             }
-            .navigationTitle("Agent Workbench")
+            .navigationTitle("Чат")
             .navigationBarTitleDisplayMode(.inline)
         }
         .navigationViewStyle(.stack)
@@ -82,8 +82,8 @@ struct ChatView: View {
         HStack(spacing: 8) {
             Image(systemName: "iphone").foregroundColor(.indigo)
             Text(appState.localModels.models.isEmpty
-                 ? "Локальный режим · сначала добавь модель GGUF"
-                 : "Локальный режим · движок инференса подключается следующим этапом")
+                 ? "На устройстве · модель не добавлена"
+                 : "На устройстве · запуск модели пока готовится")
                 .font(.caption)
                 .foregroundColor(.secondary)
             Spacer(minLength: 0)
@@ -95,7 +95,7 @@ struct ChatView: View {
     private var providerModeNotice: some View {
         HStack(spacing: 8) {
             Image(systemName: "arrow.triangle.branch").foregroundColor(.indigo)
-            Text("Автопереход между подключёнными провайдерами при ошибке")
+            Text("Если у сервиса закончится лимит, попробую следующий подключённый")
                 .font(.caption)
                 .foregroundColor(.secondary)
             Spacer(minLength: 0)
@@ -106,7 +106,7 @@ struct ChatView: View {
 
     private func send() {
         let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !isSending else { return }
+        guard !text.isEmpty, !isSending, appState.mode == .providers else { return }
         prompt = ""
         let conversation = messages.map { line in
             ConversationTurn(role: line.role == .user ? "user" : "assistant", text: line.text)
@@ -115,18 +115,11 @@ struct ChatView: View {
         isSending = true
 
         Task {
-            if appState.mode == .onDevice {
-                let result = appState.localModels.models.isEmpty
-                    ? "Сначала импортируй файл модели GGUF во вкладке «Модели»."
-                    : "Файл GGUF импортирован. Локальный движок генерации ещё не включён в эту раннюю сборку."
-                messages.append(ChatLine(role: .assistant, text: result, source: nil))
-            } else {
-                do {
-                    let reply = try await router.reply(to: conversation)
-                    messages.append(ChatLine(role: .assistant, text: reply.text, source: "Ответ через \(reply.providerName)"))
-                } catch {
-                    messages.append(ChatLine(role: .assistant, text: error.localizedDescription, source: nil))
-                }
+            do {
+                let reply = try await router.reply(to: conversation)
+                messages.append(ChatLine(role: .assistant, text: reply.text, source: "Ответ через \(reply.providerName)"))
+            } catch {
+                messages.append(ChatLine(role: .assistant, text: error.localizedDescription, source: nil))
             }
             isSending = false
         }
@@ -150,7 +143,7 @@ private struct MessageBubble: View {
                 }
             }
             .padding(12)
-            .background(message.role == .user ? Color.indigo : Color(.secondarySystemBackground))
+            .background(message.role == .user ? Color.accentColor : Color(.secondarySystemBackground))
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             if message.role == .assistant { Spacer(minLength: 42) }
         }

@@ -22,3 +22,15 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         CODE_SIGN_STYLE: Automatic
         SWIFT_VERSION: "5.9"
+  AccessProbe:
+    type: application
+    platform: iOS
+    sources:
+      - path: ios/AccessProbe
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gireevbatyr2.agentaccessprobe
+        INFOPLIST_KEY_CFBundleDisplayName: Agent Access Probe
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "5.9"

@@ -94,7 +94,7 @@ struct DeviceFilesView: View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "hand.raised")
                 .foregroundColor(.indigo)
-            Text("Только просмотр. Ничего не сканируется автоматически. Для обычной сборки выбери файл через «Файлы»; расширенная сборка использует TrollStore entitlement.")
+            Text("Только просмотр. Ничего не сканируется автоматически. Пока доступ к файловой системе проверяется, используй «Файлы» для выбора нужного документа.")
                 .font(.caption)
                 .foregroundColor(.secondary)
         }
